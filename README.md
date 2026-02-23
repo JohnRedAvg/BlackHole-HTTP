@@ -8,6 +8,7 @@ A Python-based HTTP(S) request sink/logger with a plugin system for custom respo
 - **Plugin System:** Place Python scripts in `scripts/` to customize request handling.
 - **Default:** Responds with HTTP 200 (OK) if no script handles the request.
 - **Sanitized Filenames:** Logs use `YYYYMMDD-HHMMSS-ms-URL` format.
+- **HTTPS Support:** Can serve traffic over HTTPS with a provided certificate.
 
 ## Usage
 
@@ -19,18 +20,38 @@ A Python-based HTTP(S) request sink/logger with a plugin system for custom respo
 
 2.  **Run the server:**
     ```bash
-    python3 server.py
+    # HTTP (default port 8080)
+    python3 server.py --port 8080
     ```
 
 3.  **Send requests:**
     ```bash
-    curl http://localhost:8000/test
-    curl http://localhost:8000/time
+    curl http://localhost:8080/test
+    curl http://localhost:8080/time
     ```
 
 4.  **Check logs:**
     ```bash
     cat logs/*.json
+    ```
+
+## HTTPS Support
+
+To run in HTTPS mode, provide a certificate and private key (PEM format).
+
+1.  **Generate a self-signed certificate (for testing):**
+    ```bash
+    openssl req -x509 -newkey rsa:4096 -keyout key.pem -out cert.pem -days 365 -nodes -subj "/CN=localhost"
+    ```
+
+2.  **Run with HTTPS:**
+    ```bash
+    python3 server.py --port 8443 --cert cert.pem --key key.pem
+    ```
+
+3.  **Test (ignoring self-signed warning):**
+    ```bash
+    curl -k https://localhost:8443/test
     ```
 
 ## Writing Plugins

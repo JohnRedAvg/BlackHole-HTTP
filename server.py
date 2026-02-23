@@ -8,9 +8,11 @@ import importlib.util
 import urllib.parse
 import sys
 import threading
+import argparse
+import ssl
 
-# Configuration
-PORT = 8080
+# Default Configuration
+DEFAULT_PORT = 8080
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS_DIR = os.path.join(BASE_DIR, "scripts")
 LOGS_DIR = os.path.join(BASE_DIR, "logs")
@@ -110,11 +112,36 @@ class RequestHandler(http.server.BaseHTTPRequestHandler):
                           format%args))
 
 if __name__ == "__main__":
-    print(f"Starting BlackHole HTTP Server on port {PORT}...")
+    parser = argparse.ArgumentParser(description="BlackHole HTTP/HTTPS Server")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"Port to listen on (default: {DEFAULT_PORT})")
+    parser.add_argument("--cert", type=str, help="Path to SSL certificate (PEM format) for HTTPS")
+    parser.add_argument("--key", type=str, help="Path to SSL private key (PEM format) for HTTPS")
+    
+    args = parser.parse_args()
+    
+    protocol = "HTTP"
+    if args.cert and args.key:
+        protocol = "HTTPS"
+        if not os.path.exists(args.cert):
+            print(f"Error: Certificate file not found: {args.cert}")
+            sys.exit(1)
+        if not os.path.exists(args.key):
+            print(f"Error: Key file not found: {args.key}")
+            sys.exit(1)
+
+    print(f"Starting BlackHole {protocol} Server on port {args.port}...")
     print(f"Scripts directory: {SCRIPTS_DIR}")
     print(f"Logs directory: {LOGS_DIR}")
     
-    with socketserver.ThreadingTCPServer(("", PORT), RequestHandler) as httpd:
+    class ThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+        daemon_threads = True
+
+    with ThreadingHTTPServer(("", args.port), RequestHandler) as httpd:
+        if args.cert and args.key:
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(certfile=args.cert, keyfile=args.key)
+            httpd.socket = context.wrap_socket(httpd.socket, server_side=True)
+            
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:
